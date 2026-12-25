@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+bench/gen
+experiments/rack8
+experiments/enumerate
+experiments/new/
+experiments/results/main_paths/
+experiments/solved_vs_time.svg

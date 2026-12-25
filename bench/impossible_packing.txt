@@ -1,0 +1,12 @@
+random-504-90 impossible: thin 21 thick 10 room for thin 20
+random-505-90 impossible: thin 14 thick 13 room for thin 12
+random-507-90 impossible: thin 17 thick 12 room for thin 16
+random-510-90 impossible: thin 21 thick 10 room for thin 20
+random-512-90 impossible: thin 19 thick 11 room for thin 18
+random-513-90 impossible: thin 12 thick 14 room for thin 10
+random-514-90 impossible: thin 17 thick 12 room for thin 16
+random-516-90 impossible: thin 14 thick 13 room for thin 12
+random-518-90 impossible: thin 21 thick 10 room for thin 20
+random-520-90 impossible: thin 21 thick 10 room for thin 20
+random-521-90 impossible: thin 21 thick 10 room for thin 20
+random-523-90 impossible: thin 17 thick 12 room for thin 16
