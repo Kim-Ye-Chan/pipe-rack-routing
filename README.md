@@ -5,6 +5,7 @@ Yechan Kim. Problems, checker, solvers and raw results for the paper *Routing mi
 ![One problem with a solution: pipes of two sizes share a two-tier rack](docs/scene.png)
 
 - `bench/`: the problems, their generator and the solution checker. Rules and file format are in `bench/README.md`.
+- `paper/`: the manuscript (LaTeX source and PDF). Draft, not yet published.
 - `experiments/`: the compared methods (`rack8.cpp`), run scripts, raw results and analysis.
 
 All problems are synthetic. No real plant, drawing or company data was used. Most of the code was written with an AI assistant (Claude, Anthropic).
@@ -33,4 +34,4 @@ Result rows: problem, method, seed, correct pipes, pipes, solved, total length, 
 On 200 solvable problems, three seeds each, choosing all rack places together (`hybrid`) solves 577 of 600 runs in 120 s, against 535 for a thick-first edge rule and 487 for negotiated congestion. On 84 larger problems its lead over negotiated congestion is not statistically confirmed. The ingredients of `hybrid` are known; the contribution is the problem set and the comparison.
 
 ## Licence
-Code: MIT (`LICENSE`). Problems and results: CC BY 4.0 (`LICENSE-DATA.md`).
+Code: MIT (`LICENSE`). Problems and results: CC BY 4.0 (`LICENSE-DATA.md`). The paper is not covered by these licences.

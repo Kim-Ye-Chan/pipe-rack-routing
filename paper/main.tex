@@ -1,0 +1,602 @@
+\documentclass[10pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,graphicx,booktabs,float,xurl}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\providecommand{\pandocbounded}[1]{#1}
+\setkeys{Gin}{width=0.8\linewidth,keepaspectratio}
+\title{Routing mixed-size pipes through a shared pipe rack:\\ a public problem set and a comparison of multi-pipe routing methods}
+\author{Yechan Kim\\ \small Independent Researcher}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+Pipes in process plants usually share a pipe rack. Each pipe needs a
+place on the rack and must still reach its nozzles without a clash.
+Published multi-pipe routing studies rarely make the rack mandatory, and
+we found no public problem set that combines a mandatory rack, pipes of
+different sizes and minimum straight lengths. We provide a main set of
+228 synthetic problems with an independent checker; 28 are proved
+impossible, and each of the other 200 has been solved by at least one
+method, so it is known for every main-set problem whether it can be
+solved. A second set holds 96 larger problems with 47 to 90 pipes. We
+compare seven methods under the same rules, the same single-pipe search
+and the same time limits. On the main set, within 120 s, choosing rack
+places jointly and negotiating only the pipe ends solves 577 of 600
+runs, against 535 for a thick-first edge rule taken from practice, 487
+for negotiated congestion, 438 for conflict-based, 364 for
+priority-based and 335 for repair search. With less than about 9.3 s,
+negotiated congestion solves more runs than any other method. The
+advantage over the edge rule is larger at 25 s (527 against 403) and is
+absent at the highest load of the random problems (21 against 23 of 33
+runs). On the larger problems, tested once with a plan fixed in advance,
+joint assignment again beats the edge rule and the three search methods,
+but its lead over negotiated congestion (132 against 114 of 168 runs at
+300 s) is not statistically confirmed. All problems, results and code
+are available in a public repository.
+\end{abstract}
+
+\hypertarget{introduction}{%
+\section{Introduction}\label{introduction}}
+
+A pipe rack carries many pipes side by side between groups of equipment.
+The rack is narrow, so the pipes compete for its width; the place a pipe
+takes on the rack also decides how its two ends leave the rack, and
+thick pipes need more room to turn. A router that treats pipes one at a
+time can fill the rack in a way that leaves later pipes no exit.
+
+General methods for routing many pipes exist. Priority-based search has
+been applied to plant pipes of mixed diameter {[}Belov 2020{]},
+conflict-based search to pipe groups of a single radius {[}Deng 2026{]},
+and negotiated congestion, from FPGA routing {[}McMurchie 1995{]}, is
+used in at least one open-source pipe router {[}quantum-craft{]}.
+Rack-specific practice works the other way round: it chooses places on
+the rack first and connects the ends afterwards. A patent fixes the
+lateral order, and optionally the tier, of the pipes before routing
+outside the rack {[}JP7179920B1{]}, and a commercial tool fills racks
+one pipe at a time, larger bores first, from the rack edge
+{[}PlantStream 2025{]}. We found no comparison of these two families on
+the same problems.
+
+This paper contributes:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  a public set of 228 mixed-size rack problems with controlled load,
+  size mix and rack spacing, 96 larger ones, and an independent checker;
+\item
+  a comparison of seven methods with shared rules, shared single-pipe
+  search and several seeds, analysed per plant;
+\item
+  an exploratory analysis of which problem properties go with success;
+\item
+  a baseline that assigns rack places jointly, using estimates of the
+  end connections, and moves places when the ends fail. Its ingredients
+  are known, and we claim neither rack-first routing nor feedback as
+  new; we did not find this particular combination in the work we read.
+\end{enumerate}
+
+\hypertarget{related-work}{%
+\section{Related work}\label{related-work}}
+
+\textbf{Racks.} Shirakawa and Arakawa {[}2018{]} optimise where racks
+stand and which rack segments pipes follow; places inside a rack are not
+decided. Xu et al.~{[}2020{]} first optimise the plant layout, then size
+the rack inside the plant and arrange its pipes by national design
+codes. A patent {[}JP7179920B1{]} orders the pipes on a rack to avoid
+crossings, then routes outside the rack; its text describes neither a
+cost for the end connections in that ordering nor a return from failed
+ends to the ordering. Wu et al.~{[}2020{]} place 25 process plants on a
+\(5 \times 5\) site grid with a genetic algorithm and evaluate each
+layout by the cost of pipes, energy and racks, including the width and
+number of floors of every rack segment. The arrangement of pipes on the
+rack follows a preset layout derived from design rules, and pipe lengths
+are Manhattan distances or Steiner trees between plants; elbows enter
+only as a fixed allowance per length, nozzle connections and clashes are
+not modelled, and the authors name obstacle-avoiding routing as future
+work.
+
+\textbf{Many pipes in 3D.} Belov et al.~{[}2020{]} route 8 to 207 pipes
+with minimum straight lengths by priority-based search with restarts;
+diameters are mixed in their two industrial instances. A rack only
+removes a height penalty for bends. Blanco et al.~{[}2022{]} route up to
+12 ship services with radii and elbow spacing by integer programming and
+heuristics, one of which raises costs where pipes conflict. Zhang et
+al.~{[}2026{]} route 6 to 8 plant-room pipes from coarse to fine: header
+and transition segments are chosen first, without the risers to the
+equipment; a conflict tree inspired by conflict-based search then
+resolves conflicts, may shift headers, and scores layouts with the riser
+costs included. They publish seven cases with pipe diameters and their
+own layouts, without a rack or a minimum-straight rule in the inputs,
+and compare with sequential routing but not with other multi-agent
+methods. Deng {[}2026{]} gives problems and baselines for groups of
+equal radius, without straight-length rules; its ``CorridorRack'' set
+names an obstacle pattern, not a rack that carries pipes. Nobes et
+al.~{[}2023{]} publish voxel maps of five anonymised plant layouts
+derived from real chemical-plant data at 10 cm resolution, with 10,000
+start-target pairs in total. Each pair is a separate shortest-path query
+for one path; pipe sizes, interaction between pipes and rack use are not
+part of those problems.
+
+\textbf{Chip and package routing.} Track assignment places wires in a
+panel before detailed routing {[}Batterywala 2002{]}. One package router
+places wires of different widths and connects the ends with L-shapes in
+a fixed order {[}US10558779B2{]}. These problems are layered; ours has
+thick bodies that turn in three dimensions.
+
+\hypertarget{problem}{%
+\section{Problem}\label{problem}}
+
+The space is a grid of unit cells. A pipe of size \(w\) is a
+\(w \times w \times w\) cube moved along a path of unit steps. A
+solution gives each pipe one path such that:
+
+\begin{itemize}
+\tightlist
+\item
+  it leaves each nozzle along the given normal for at least
+  \(\min(w, L)\) steps;
+\item
+  it contains at least \(K = 10\) consecutive steps along \(x\) during
+  which the whole cube rests on a rack floor;
+\item
+  it moves straight for at least \(L\) steps between bends (\(L = 3w\),
+  or \(2w\) in the \emph{narrow} group);
+\item
+  it meets no box, no other pipe or nozzle, and not itself.
+\end{itemize}
+
+\begin{figure}
+\centering
+\includegraphics{figures/scene.pdf}
+\caption{One problem of the set (random, 60 \% load) with a solution
+found by hybrid: 24 pipes, 4 of them thick. Every pipe must run along
+one of the two rack floors (dashed) and still reach its equipment.}
+\end{figure}
+
+The goal is to route every pipe; total length is secondary. Rack load is
+the sum of \(w(10 + w)\) over all pipes divided by the rack floor area,
+so load 100 \% means that the shortest rack stretches alone would cover
+the floor.
+
+\hypertarget{problem-set}{%
+\section{Problem set}\label{problem-set}}
+
+\begin{table}[H]\centering\small
+\caption{Main problem set.}
+\begin{tabular}{lrl}\toprule
+Group & Problems & Content \\ \midrule
+planted & 72 & 24 plants at 100, 90 and 80 \% of a full rack, solution known \\
+random & 96 & 24 plants, loads 60, 70, 80, 90 \% \\
+mix0, mix15, mix50 & 36 & 12 plants, load 80 \%, other shares of thick pipes \\
+narrow & 24 & 12 plants, loads 70, 80 \%, racks closer together \\
+\bottomrule\end{tabular}
+\end{table}
+
+Planted problems tile the rack floor with pipe stretches, connect them
+to nozzles, and then drop pipes at random. Random problems draw nozzles
+and sizes until the target load is reached; a solution may not exist. In
+16 problems some pipe has no legal path even alone; an exhaustive
+branching search proves this, and we excluded them before the
+experiment. We checked that proof procedure against full enumeration,
+pipe by pipe, on small problems. On 400 tiny ones with thin pipes and no
+rack rule all 483 ``impossible'' verdicts were correct. On about 4,650
+further small ones with the rack rule, minimum straights and both sizes,
+enumeration confirmed 8,566 verdicts, contradicted none, and could not
+finish on 384. Most of these cases are easy, so this supports the
+procedure but does not prove it.
+
+Twelve more problems, all random at 90 \% load, are impossible because
+the rack floor cannot hold the pipes. A floor row of 44 cells holds four
+thin stretches of 11 cells, but only three stretches once a thick pipe
+(12 cells) uses it, since \(12 + 3 \times 11 = 45\). A thick pipe covers
+two neighbouring rows, so \(t\) thick pipes occupy at least
+\(r = 2\lceil t/3\rceil\) of the 12 rows, and at most \(48 - r - 2t\)
+thin pipes fit. These 12 problems exceed that number. We found the bound
+after the experiment, when no method had solved them; it is a proof
+about the problem and does not depend on any method. Removing them
+changes no comparison, because every method failed on all of them. Area
+load alone therefore overstates how much a mixed-size rack can hold.
+
+\textbf{Larger set.} 96 further problems on 16 new plant seeds:
+\emph{long2} has racks twice as long with two tiers (70, 80, 90 \%
+load), \emph{long3} has the same length with three tiers (60, 70, 80
+\%). They hold 47 to 90 pipes. In 12 of them some pipe has no legal path
+alone, and we excluded these before the experiment. Solvability of the
+rest is not known in advance.
+
+\hypertarget{methods}{%
+\section{Methods}\label{methods}}
+
+All methods call the same A* search over position, direction, straight
+count and rack state, with an exact distance-to-go table that includes
+the rack rule. If a path overlaps itself, the search branches on the
+overlapping states, then on whole cells.
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{order}: route in random order around earlier pipes, restart.
+\item
+  \textbf{negotiate}: allow overlap, raise the cost of contested cells,
+  reroute {[}McMurchie 1995{]}.
+\item
+  \textbf{PBS}: depth-first priority-based search {[}Ma 2019{]}.
+\item
+  \textbf{CBS}: conflict-based search {[}Sharon 2015{]}, expanded
+  greedily by number of conflicting pairs, one forbidden cell per
+  branch.
+\item
+  \textbf{LNS}: repair of a complete plan with overlaps, after MAPF-LNS2
+  {[}Li 2022{]}.
+\item
+  \textbf{edge}: thick pipes first, each to the first free place from
+  the rack edge, then ends by negotiation. This follows the rule
+  described for a commercial tool {[}PlantStream 2025{]}.
+\item
+  \textbf{hybrid}: places for all pipes chosen together by simulated
+  annealing over a packing of the rack floor, with end costs estimated
+  from the distance tables; ends by negotiation; places of failed pipes
+  are penalised and the assignment is repeated. A short full negotiation
+  in which places may move follows each assignment.
+\end{itemize}
+
+PBS, CBS and LNS add a soft cost for cells used by other pipes. That
+cost and the LNS neighbourhood size were tuned on 24 separate problems
+at 25 s. The settings of hybrid were fixed earlier on other plants.
+Negotiate was not part of this tuning, so its results may be improvable.
+On 90 problems without rack rules CBS solved more than PBS, in line with
+Deng {[}2026{]}.
+
+\hypertarget{experiment}{%
+\section{Experiment}\label{experiment}}
+
+We ran seven methods on 212 problems (200 after removing the 12 above)
+with three seeds. Each run had 120 s on one core; 44 runs were executed
+at a time on a 64-core machine shared with other users. Every output was
+checked by a separate program. The primary measure, fixed in advance, is
+the number of problems solved, compared between hybrid and each other
+method by a sign test over plants with Holm correction. Results at 25 s
+are read from the same runs, using the time at which each run found its
+best result.
+
+\begin{table}[H]\centering\small
+\caption{Runs solved within 120 s (25 s in brackets).}
+\begin{tabular}{lrrrrrrrr}\toprule
+Group, load \% & Runs & hybrid & edge & negotiate & CBS & PBS & LNS & order \\ \midrule
+random 60 & 63 & 63 (63) & 63 (63) & 60 (59) & 59 (44) & 55 (45) & 55 (51) & 34 (11) \\
+random 70 & 69 & 68 (68) & 69 (58) & 65 (59) & 66 (41) & 61 (53) & 53 (26) & 8 (1) \\
+random 80 & 60 & 59 (54) & 53 (30) & 53 (41) & 42 (11) & 32 (12) & 20 (3) & 0 (0) \\
+random 90 & 33 & 21 (19) & 23 (11) & 0 (0) & 0 (0) & 0 (0) & 0 (0) & 0 (0) \\
+planted 80 & 72 & 72 (69) & 71 (67) & 71 (71) & 70 (47) & 67 (55) & 67 (48) & 15 (8) \\
+planted 90 & 72 & 72 (68) & 67 (44) & 65 (57) & 62 (23) & 54 (37) & 43 (19) & 2 (0) \\
+planted 100 & 72 & 67 (43) & 43 (12) & 31 (22) & 17 (0) & 10 (1) & 3 (0) & 0 (0) \\
+mix0, 80 & 36 & 36 (36) & 36 (36) & 35 (35) & 36 (19) & 14 (13) & 22 (2) & 0 (0) \\
+mix15, 80 & 30 & 30 (28) & 29 (22) & 29 (25) & 21 (9) & 16 (12) & 13 (6) & 0 (0) \\
+mix50, 80 & 30 & 26 (18) & 18 (8) & 17 (3) & 10 (1) & 6 (1) & 3 (0) & 0 (0) \\
+narrow 70 & 33 & 33 (33) & 33 (33) & 33 (33) & 31 (26) & 32 (30) & 32 (29) & 1 (0) \\
+narrow 80 & 30 & 30 (28) & 30 (19) & 28 (25) & 24 (10) & 17 (14) & 24 (13) & 0 (0) \\
+\textbf{all} & 600 & \textbf{577 (527)} & 535 (403) & 487 (430) & 438 (231) & 364 (273) & 335 (197) & 60 (20) \\
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{Plants on which hybrid solved more / fewer runs, and Holm-adjusted p (70
+plants).}
+\begin{tabular}{lrrrr}\toprule
+Against & 25 s & p & 120 s & p \\ \midrule
+edge & 53 / 3 & 1.6e-12 & 29 / 5 & 3.9e-5 \\
+negotiate & 45 / 5 & 4.2e-9 & 44 / 2 & 6.2e-11 \\
+CBS & 67 / 0 & 5.4e-20 & 52 / 1 & 3.6e-14 \\
+PBS & 63 / 0 & 6.5e-19 & 61 / 0 & 3.5e-18 \\
+LNS & 68 / 0 & 3.4e-20 & 62 / 0 & 2.2e-18 \\
+order & 70 / 0 & 1e-20 & 70 / 0 & 1e-20 \\
+\bottomrule\end{tabular}
+\end{table}
+
+Counting a problem as solved if any of the three seeds succeeds gives
+hybrid 200 of 200, edge 195, negotiate 180, CBS 162, PBS 153, LNS 142
+and order 33.
+
+\begin{figure}
+\centering
+\includegraphics{figures/solved_vs_time.png}
+\caption{Runs solved against time, 600 runs per method. Grey: PBS, LNS,
+order.}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics{figures/floors.pdf}
+\caption{Rack floors seen from above on one problem (mix50, 80 \% load,
+first seed) after 120 s; blue thin, orange thick, grey free. Negotiate
+leaves 159 of 528 floor cells free, but three thick pipes, which need at
+least 24 connected cells each, are not routed. Hybrid routes all pipes
+on the same floor. The problem was picked as an illustration.}
+\end{figure}
+
+\textbf{Time.} Hybrid spends its first seconds on tables and on the
+assignment and solves nothing in the first 3 s, when negotiate has
+solved 88 runs. It overtakes negotiate at about 9.3 s. Edge overtakes
+negotiate only at about 40 s.
+
+\textbf{Length.} On runs that both solve, hybrid paths are 21 \% shorter
+than edge paths and 1.4 \% longer than those of negotiate. The gap to
+edge is mostly removable: in a separate test on 96 earlier problems,
+applying the same reroute-and-repair refinement to every method shrank
+it from 22 \% to 12 \% after 16 s and 8 \% after 64 s, and edge was
+still improving.
+
+\begin{table}[H]\centering\footnotesize
+\caption{Variants of hybrid, 600 runs. Holm correction over the five comparisons.
+Plants \(+/-\): plants on which hybrid solved more / fewer runs.}
+\begin{tabular}{llll}\toprule
+Variant & Solved 25 s / 120 s & Plants \(+/-\), 25 s (p) & Plants \(+/-\), 120 s (p) \\ \midrule
+hybrid & 527 / 577 &  &  \\
+repack: no final full negotiation & \textbf{558 / 588} & 7 / 27 (0.0025) & 4 / 12 (0.23) \\
+nopen: failed places not penalised & 520 / 560 & 19 / 14 (0.49) & 19 / 9 (0.23) \\
+loose: end costs ignore straight-length rules & 514 / 575 & 23 / 14 (0.38) & 10 / 7 (0.63) \\
+near: thick first, each to its cheapest free place & 358 / 456 & 55 / 0 (\textless0.001) & 49 / 0 (\textless0.001) \\
+rand: random free place & 254 / 332 & 62 / 0 (\textless0.001) & 59 / 0 (\textless0.001) \\
+\bottomrule\end{tabular}
+\end{table}
+
+The final full negotiation, which we had added on earlier plants, does
+not help here, and at 25 s it reduces the number of solved runs. We
+could not confirm an effect of the penalty on failed places or of the
+exact end costs. What clearly matters is choosing all places together.
+Giving each pipe in turn its cheapest place is worse even than the
+simple edge rule. Because repack was singled out after seeing these
+results, we tested it again on new and larger problems, where the
+advantage was not confirmed (Section \ref{larger-problems}).
+
+\hypertarget{larger-problems}{%
+\subsection{Larger problems}\label{larger-problems}}
+
+The larger set has 84 problems on 31 plants. We used two seeds and 300 s
+per run, otherwise as above, and dropped \emph{order} because it came
+last on the main set. Before the run we fixed two questions: does repack
+beat hybrid, and does repack beat the other five methods? The measure is
+runs solved in 300 s, with a sign test over plants and Holm correction
+over the six comparisons.
+
+\begin{table}[H]\centering\small
+\caption{Larger problems: runs solved within 300 s (100 s in brackets).}
+\begin{tabular}{lrrrrrrrr}\toprule
+Group, load \% & Runs & repack & hybrid & edge & negotiate & CBS & PBS & LNS \\ \midrule
+long2 70 & 30 & 30 (29) & 29 (28) & 28 (15) & 27 (26) & 22 (9) & 25 (18) & 13 (8) \\
+long2 80 & 32 & 29 (25) & 28 (25) & 10 (5) & 28 (23) & 10 (1) & 10 (3) & 0 (0) \\
+long2 90 & 26 & 20 (14) & 22 (13) & 1 (0) & 4 (0) & 0 (0) & 0 (0) & 0 (0) \\
+long3 60 & 28 & 25 (17) & 22 (13) & 19 (10) & 26 (23) & 26 (18) & 19 (11) & 5 (0) \\
+long3 70 & 26 & 22 (16) & 21 (11) & 8 (4) & 24 (15) & 10 (0) & 9 (0) & 0 (0) \\
+long3 80 & 26 & 6 (1) & 8 (1) & 1 (0) & 5 (0) & 0 (0) & 0 (0) & 0 (0) \\
+\textbf{all} & 168 & 132 (102) & 130 (91) & 67 (34) & 114 (87) & 68 (28) & 63 (32) & 18 (8) \\
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{Larger problems: plants on which repack solved more / fewer runs, and
+Holm-adjusted p (31 plants).}
+\begin{tabular}{lrrrr}\toprule
+Against & 100 s & p & 300 s & p \\ \midrule
+hybrid & 12 / 3 & 0.07 & 6 / 5 & 1 \\
+edge & 26 / 2 & 9.1e-6 & 29 / 0 & 1.9e-8 \\
+negotiate & 12 / 5 & 0.14 & 14 / 6 & 0.23 \\
+CBS & 24 / 1 & 6.2e-6 & 26 / 0 & 1.2e-7 \\
+PBS & 26 / 1 & 2.1e-6 & 25 / 0 & 1.8e-7 \\
+LNS & 29 / 0 & 2.2e-8 & 31 / 0 & 5.6e-9 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\textbf{Repack against hybrid: not confirmed.} The advantage of dropping
+the final negotiation, seen at 25 s on the main set, does not appear
+here in the primary measure. By the rule we had set, hybrid stays the
+reference method, and we make no claim for repack.
+
+\textbf{Joint assignment against the others.} The advantage over edge,
+CBS, PBS and LNS holds. The advantage over negotiate, clear on the main
+set, is not confirmed on the larger problems. On the secondary measure,
+the share of pipes routed correctly, repack reaches 99.3 \% and
+negotiate 97.9 \% (21 plants against 7, p = 0.025).
+
+\textbf{Tiers.} The total hides two opposite patterns. With two tiers
+hybrid solves 79 runs and negotiate 59; with three tiers it solves 51
+and negotiate 55, and at 100 s only 25 against 38. We looked at this
+split after seeing the results, so it is an observation, not a test. One
+possible reason, which we did not test, is that a third tier gives
+negotiation more alternatives while enlarging the joint assignment. Load
+and tier count also differ between the two groups.
+
+No method solved five of the 84 problems (one long2 at 80 \%, one long2
+at 90 \%, three long3 at 80 \%); we do not know whether they are
+solvable.
+
+\hypertarget{when-does-each-method-win}{%
+\section{When does each method win?}\label{when-does-each-method-win}}
+
+This section uses the main set and is exploratory: the questions were
+chosen in advance, but the tests were not.
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Load} is the property most associated with failure for every
+  general method (Spearman correlation with solve rate: PBS \(-0.75\),
+  LNS \(-0.72\), CBS \(-0.60\), negotiate \(-0.59\)) and less so for the
+  rack-first ones (edge \(-0.48\), hybrid \(-0.37\)). At 60 \% load the
+  rack-first methods and negotiation are nearly equal, and there is
+  little reason to prefer any of them.
+\item
+  \textbf{Size mix.} With only thin pipes at 80 \% load, hybrid, edge
+  and CBS all solve 36 of 36 runs. With about half thick pipes, hybrid
+  solves 26, edge 18, negotiate 17, CBS 10 of 30. The plants are the
+  same but the pipes are not, so this compares groups, not matched
+  problems.
+\item
+  \textbf{Racks closer together} did not hurt hybrid (63 of 63 runs),
+  contrary to our expectation. That group also has shorter straights,
+  which makes routing easier, so the two effects cannot be separated.
+\item
+  \textbf{Highest load.} At 90 \% random load edge solves 23 runs and
+  hybrid 21 of 33. Hybrid is behind on four plants there (by two runs on
+  three of them) and ahead on others. A difference of two runs is too
+  small to support a conclusion.
+\item
+  \textbf{How runs fail.} In all 23 failed hybrid runs every missing
+  pipe is thick (28 pipes, against 37 \% thick pipes in those problems),
+  and in 19 of them only one pipe is missing.
+\end{itemize}
+
+\hypertarget{limits}{%
+\section{Limits}\label{limits}}
+
+\begin{itemize}
+\tightlist
+\item
+  All plants are synthetic, on one grid family with straight racks of
+  two or three tiers and two pipe sizes. No real plant was used. The
+  plant maps of Nobes et al.~{[}2023{]} could supply realistic
+  obstacles, but pipe sizes, simultaneous pipe sets and rack rules would
+  have to be added.
+\item
+  Racks run in one direction and every pipe must use one; branching,
+  slopes, supports, stress, insulation and access are not modelled.
+\item
+  Hybrid and edge exploit the mandatory rack rule; the general methods
+  do not. A result in their favour does not carry over to problems
+  without that rule.
+\item
+  The baselines are our implementations of published ideas, not the
+  authors' programs, and the checker is also ours, though it shares no
+  code with the solvers.
+\item
+  Planted problems were generated with negotiated routing of the ends,
+  which may favour methods that negotiate.
+\item
+  At 120 s hybrid solves 96 \% of runs on the main set, which leaves
+  little room to separate stronger methods. The larger set leaves more
+  room, but has only 31 plants and two seeds, so moderate differences
+  there can go undetected.
+\item
+  Six planted seeds could not be generated in time; the hardest plants
+  may be missing.
+\end{itemize}
+
+\hypertarget{conclusion}{%
+\section{Conclusion}\label{conclusion}}
+
+On mixed-size pipes that must share a rack, choosing all rack places
+jointly before routing the ends solved more problems than
+priority-based, conflict-based and repair search, and more than a
+thick-first edge rule, on both problem sets. In the ablation, the joint
+choice was the only ingredient whose effect we could confirm.
+
+Against negotiated congestion the result depends on the problem. On the
+main set joint assignment solved clearly more runs after about 10 s, and
+about half of that gain at 120 s (48 of 90 runs) already came from the
+simple edge rule. On larger problems the lead was not confirmed, and
+with three tiers there was none. The edge rule itself did not scale: on
+the larger problems it solved fewer runs than negotiation. Negotiated
+congestion is therefore a strong and simple baseline that future work on
+rack routing should include. The most useful open question, in our view,
+is when a rack-first method still pays off as tiers are added.
+
+\hypertarget{data-and-code-availability}{%
+\section*{Data and code availability}\label{data-and-code-availability}}
+\addcontentsline{toc}{section}{Data and code availability}
+
+The problems, the checker, the solvers and the raw results are at
+\url{https://github.com/Kim-Ye-Chan/pipe-rack-routing}.
+
+\hypertarget{origin-and-use-of-ai-tools}{%
+\section*{Origin and use of AI tools}\label{origin-and-use-of-ai-tools}}
+\addcontentsline{toc}{section}{Origin and use of AI tools}
+
+The author met pipe routing at work. No code, drawings or customer data
+of an employer were used; all problems are synthetic and are rebuilt
+from the published generator. An AI assistant (Claude, Anthropic) wrote
+most of the code, ran the experiments, searched the literature and
+drafted this text under the author's direction. The author takes full
+responsibility for the content.
+
+\hypertarget{references}{%
+\section*{References}\label{references}}
+\addcontentsline{toc}{section}{References}
+
+\begin{itemize}
+\tightlist
+\item
+  Batterywala, Shenoy, Nicholls, Zhou 2002. Track assignment: a
+  desirable intermediate step between global routing and detailed
+  routing. ICCAD, 59-66. doi:10.1145/774572.774581
+\item
+  Belov, Du, Garcia de la Banda, Harabor, Koenig, Wei 2020. From
+  multi-agent pathfinding to 3D pipe routing. SoCS, 11-19.
+  doi:10.1609/socs.v11i1.18530
+\item
+  Blanco, González, Hinojosa, Ponce, Pozo, Puerto 2022. Network flow
+  based approaches for the pipelines routing problem in naval design.
+  Omega 111, 102659. doi:10.1016/j.omega.2022.102659
+\item
+  Deng, Quan 2026. Multi-Group Pipe Routing under Permanent Geometric
+  Occupancy: Problem, Benchmark, and Classical Baselines.
+  arXiv:2608.28697
+\item
+  JP7179920B1. Pipe routing device and method and program thereof.
+  Patent, Mitsubishi Heavy Industries Ltd, granted 2022-11-29.
+\item
+  Li et al.~2022. MAPF-LNS2: Fast Repairing for Multi-Agent Path Finding
+  via Large Neighborhood Search. AAAI 36(9), 10256-10265.
+  doi:10.1609/aaai.v36i9.21266
+\item
+  Ma, Harabor, Stuckey, Li, Koenig 2019. Searching with consistent
+  prioritization for multi-agent path finding. AAAI 33, 7643-7650.
+  doi:10.1609/aaai.v33i01.33017643
+\item
+  McMurchie, Ebeling 1995. PathFinder: a negotiation-based
+  performance-driven router for FPGAs. FPGA, 111-117.
+  doi:10.1145/201310.201328
+\item
+  Nobes, Harabor, Wybrow, Walsh 2023. Voxel benchmarks for 3D
+  pathfinding: Sandstone, Descent, and industrial plants. SoCS 16(1),
+  56-64. doi:10.1609/socs.v16i1.27283
+\item
+  PlantStream 2025. Park, J. Boosting plant design efficiency with auto
+  routing. Slides, 16th STS-AIChE Southwest Process Technology
+  Conference, September 2025.
+  \url{https://www.aiche.org/sites/default/files/community/291721/aiche-community-site-page/3556681/2232pptplantstreamjinwoopark.pdf}
+\item
+  quantum-craft. pipe\_routing, source repository, not peer reviewed.
+  \url{https://github.com/quantum-craft/pipe_routing}
+\item
+  Sharon, Stern, Felner, Sturtevant 2015. Conflict-based search for
+  optimal multi-agent pathfinding. Artificial Intelligence 219, 40-66.
+  doi:10.1016/j.artint.2014.11.006
+\item
+  Shirakawa, Arakawa 2018. Multi-objective optimization system for plant
+  layout design (3rd report). JAMDSM 12(2).
+  doi:10.1299/jamdsm.2018jamdsm0053
+\item
+  US10558779B2. Method of redistribution layer routing for
+  2.5-dimensional integrated circuit packages. Patent, AnaGlobe
+  Technology, granted 2020-02-11.
+\item
+  Wu, Zhang, Wang, Wang, Feng 2020. New model for large scale chemical
+  industrial layout optimization. Chemical Engineering Research and
+  Design 161, 58-71. doi:10.1016/j.cherd.2020.06.026
+\item
+  Xu, Wang, Feng 2020. Plant layout optimization with pipe rack and
+  frames. Chemical Engineering Transactions 81, 265-270.
+  doi:10.3303/CET2081045
+\item
+  Zhang, Zhu, Joneja 2026. Automated multi-pipe routing in MEP plant
+  rooms: Preference-driven multi-objective coordination framework for
+  design prototyping. Automation in Construction 191, 107201.
+  doi:10.1016/j.autcon.2026.107201. Data:
+  \url{https://huggingface.co/datasets/IHNF/mep-plant-room-pipe-routing}
+\end{itemize}
+\end{document}
