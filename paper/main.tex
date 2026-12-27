@@ -20,15 +20,13 @@ we found no public problem set that combines a mandatory rack, pipes of
 different sizes and minimum straight lengths. We provide a main set of
 228 synthetic problems with an independent checker; 28 are proved
 impossible, and each of the other 200 has been solved by at least one
-method, so it is known for every main-set problem whether it can be
-solved. A second set holds 96 larger problems with 47 to 90 pipes. We
-compare seven methods under the same rules, the same single-pipe search
-and the same time limits. On the main set, within 120 s, choosing rack
-places jointly and negotiating only the pipe ends solves 577 of 600
-runs, against 535 for a thick-first edge rule taken from practice, 487
-for negotiated congestion, 438 for conflict-based, 364 for
-priority-based and 335 for repair search. With less than about 9.3 s,
-negotiated congestion solves more runs than any other method. The
+method, so the solvability of every main-set problem is known. A second
+set holds 96 larger problems with 47 to 90 pipes. We compare seven
+methods with the same rules, single-pipe search and time limits. On the
+main set, within 120 s, choosing rack places jointly and negotiating
+only the pipe ends solves 577 of 600 runs, against 535 for a thick-first
+edge rule taken from practice, 487 for negotiated congestion, 438 for
+conflict-based, 364 for priority-based and 335 for repair search. The
 advantage over the edge rule is larger at 25 s (527 against 403) and is
 absent at the highest load of the random problems (21 against 23 of 33
 runs). On the larger problems, tested once with a plan fixed in advance,
@@ -257,12 +255,16 @@ Deng {[}2026{]}.
 
 We ran seven methods on 212 problems (200 after removing the 12 above)
 with three seeds. Each run had 120 s on one core; 44 runs were executed
-at a time on a 64-core machine shared with other users. Every output was
-checked by a separate program. The primary measure, fixed in advance, is
-the number of problems solved, compared between hybrid and each other
-method by a sign test over plants with Holm correction. Results at 25 s
-are read from the same runs, using the time at which each run found its
-best result.
+at a time on a 64-core machine shared with other users. Because the
+limits are wall-clock time, the counts depend on the machine and its
+load: on a two-core machine running one job at a time, the edge rule
+with seed 1 solved 106 and 125 of 133 of these problems within 25 and
+120 s, against 93 and 115 here {[}Kim 2026b{]}. We therefore compare
+only runs made in this study. Every output was checked by a separate
+program. The primary measure, fixed in advance, is the number of
+problems solved, compared between hybrid and each other method by a sign
+test over plants with Holm correction. Results at 25 s are read from the
+same runs, using the time at which each run found its best result.
 
 \begin{table}[H]\centering\small
 \caption{Runs solved within 120 s (25 s in brackets).}
@@ -503,7 +505,10 @@ with three tiers there was none. The edge rule itself did not scale: on
 the larger problems it solved fewer runs than negotiation. Negotiated
 congestion is therefore a strong and simple baseline that future work on
 rack routing should include. The most useful open question, in our view,
-is when a rack-first method still pays off as tiers are added.
+is when a rack-first method still pays off as tiers are added. A
+companion paper {[}Kim 2026b{]} tested, on this problem set, a rule that
+places pipes on the rack so that their ends can leave it without
+turning; it gave no confirmed advantage over the edge rule.
 
 \hypertarget{data-and-code-availability}{%
 \section*{Data and code availability}\label{data-and-code-availability}}
@@ -520,8 +525,9 @@ The author met pipe routing at work. No code, drawings or customer data
 of an employer were used; all problems are synthetic and are rebuilt
 from the published generator. An AI assistant (Claude, Anthropic) wrote
 most of the code, ran the experiments, searched the literature and
-drafted this text under the author's direction. The author takes full
-responsibility for the content.
+drafted this text under the author's direction. The author checked the
+results, the citations and the text, and takes full responsibility for
+the content.
 
 \hypertarget{references}{%
 \section*{References}\label{references}}
@@ -542,12 +548,15 @@ responsibility for the content.
   based approaches for the pipelines routing problem in naval design.
   Omega 111, 102659. doi:10.1016/j.omega.2022.102659
 \item
-  Deng, Quan 2026. Multi-Group Pipe Routing under Permanent Geometric
+  Deng 2026. Multi-Group Pipe Routing under Permanent Geometric
   Occupancy: Problem, Benchmark, and Classical Baselines.
   arXiv:2608.28697
 \item
   JP7179920B1. Pipe routing device and method and program thereof.
   Patent, Mitsubishi Heavy Industries Ltd, granted 2022-11-29.
+\item
+  Kim 2026b. Rack berthing with flat turns: complexity and heuristics
+  for pipe rack layout. Manuscript.
 \item
   Li et al.~2022. MAPF-LNS2: Fast Repairing for Multi-Agent Path Finding
   via Large Neighborhood Search. AAAI 36(9), 10256-10265.
