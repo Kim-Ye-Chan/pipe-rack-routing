@@ -1,0 +1,19 @@
+{
+  "title": "Routing mixed-size pipes through a shared pipe rack: a public problem set and a comparison of multi-pipe routing methods (problems, checker, solvers and results)",
+  "upload_type": "software",
+  "creators": [
+    {
+      "name": "Kim, Yechan",
+      "affiliation": "Independent Researcher"
+    }
+  ],
+  "description": "Problem set (228 main and 96 larger synthetic pipe-rack routing problems), independent solution checker, the compared routing methods, run scripts, raw results and the manuscript sources for the paper of the same title. All problems are synthetic; no plant or company data was used. Most of the code was written with an AI assistant (Claude, Anthropic) under the author's direction.",
+  "license": "mit",
+  "keywords": [
+    "pipe routing",
+    "pipe rack",
+    "multi-agent path finding",
+    "benchmark",
+    "plant layout"
+  ]
+}
